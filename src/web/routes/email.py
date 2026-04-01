@@ -145,8 +145,10 @@ async def get_email_services_stats():
             'custom_count': 0,
             'temp_mail_count': 0,
             'duck_mail_count': 0,
+            'cloud_mail_count': 0,
             'freemail_count': 0,
             'imap_mail_count': 0,
+            'luckmail_count': 0,
             'tempmail_available': True,  # 临时邮箱始终可用
             'enabled_count': enabled_count
         }
@@ -160,10 +162,14 @@ async def get_email_services_stats():
                 stats['temp_mail_count'] = count
             elif service_type == 'duck_mail':
                 stats['duck_mail_count'] = count
+            elif service_type == 'cloud_mail':
+                stats['cloud_mail_count'] = count
             elif service_type == 'freemail':
                 stats['freemail_count'] = count
             elif service_type == 'imap_mail':
                 stats['imap_mail_count'] = count
+            elif service_type == 'luckmail':
+                stats['luckmail_count'] = count
 
         return stats
 
@@ -233,6 +239,19 @@ async def get_service_types():
                     {"name": "base_url", "label": "API 地址", "required": True, "placeholder": "https://freemail.example.com"},
                     {"name": "admin_token", "label": "Admin Token", "required": True, "secret": True},
                     {"name": "domain", "label": "邮箱域名", "required": False, "placeholder": "example.com"},
+                ]
+            },
+            {
+                "value": "luckmail",
+                "label": "LuckMail",
+                "description": "LuckMail 接码服务（下单 + 轮询验证码）",
+                "config_fields": [
+                    {"name": "base_url", "label": "平台地址", "required": False, "default": "https://mails.luckyous.com/"},
+                    {"name": "api_key", "label": "API Key", "required": True, "secret": True},
+                    {"name": "project_code", "label": "项目编码", "required": False, "default": "openai"},
+                    {"name": "email_type", "label": "邮箱类型", "required": False, "default": "ms_graph"},
+                    {"name": "preferred_domain", "label": "优先域名", "required": False, "placeholder": "outlook.com"},
+                    {"name": "poll_interval", "label": "轮询间隔(秒)", "required": False, "default": 3.0},
                 ]
             },
             {

@@ -4,7 +4,7 @@
 
 // 状态
 let outlookServices = [];
-let customServices = [];  // 合并 moe_mail + temp_mail + duck_mail + freemail + imap_mail
+let customServices = [];  // 合并 moe_mail + temp_mail + duck_mail + freemail + cloud_mail + luckmail + imap_mail
 let selectedOutlook = new Set();
 let selectedCustom = new Set();
 
@@ -53,6 +53,7 @@ const elements = {
     addDuckmailFields: document.getElementById('add-duckmail-fields'),
     addFreemailFields: document.getElementById('add-freemail-fields'),
     addCloudmailFields: document.getElementById('add-cloudmail-fields'),
+    addLuckmailFields: document.getElementById('add-luckmail-fields'),
     addImapFields: document.getElementById('add-imap-fields'),
 
     // 编辑自定义域名模态框
@@ -65,6 +66,7 @@ const elements = {
     editDuckmailFields: document.getElementById('edit-duckmail-fields'),
     editFreemailFields: document.getElementById('edit-freemail-fields'),
     editCloudmailFields: document.getElementById('edit-cloudmail-fields'),
+    editLuckmailFields: document.getElementById('edit-luckmail-fields'),
     editImapFields: document.getElementById('edit-imap-fields'),
     editCustomTypeBadge: document.getElementById('edit-custom-type-badge'),
     editCustomSubTypeHidden: document.getElementById('edit-custom-sub-type-hidden'),
@@ -82,6 +84,7 @@ const CUSTOM_SUBTYPE_LABELS = {
     duckmail: '🦆 DuckMail（DuckMail API）',
     freemail: 'Freemail（自部署 Cloudflare Worker）',
     cloudmail: '☁️ CloudMail（Cloudflare Workers 邮箱）',
+    luckmail: '🍀 LuckMail（接码邮箱）',
     imap: '📧 IMAP 邮箱（Gmail/QQ/163等）'
 };
 
@@ -189,6 +192,7 @@ function switchAddSubType(subType) {
     elements.addDuckmailFields.style.display = subType === 'duckmail' ? '' : 'none';
     elements.addFreemailFields.style.display = subType === 'freemail' ? '' : 'none';
     elements.addCloudmailFields.style.display = subType === 'cloudmail' ? '' : 'none';
+    elements.addLuckmailFields.style.display = subType === 'luckmail' ? '' : 'none';
     elements.addImapFields.style.display = subType === 'imap' ? '' : 'none';
 }
 
@@ -200,6 +204,7 @@ function switchEditSubType(subType) {
     elements.editDuckmailFields.style.display = subType === 'duckmail' ? '' : 'none';
     elements.editFreemailFields.style.display = subType === 'freemail' ? '' : 'none';
     elements.editCloudmailFields.style.display = subType === 'cloudmail' ? '' : 'none';
+    elements.editLuckmailFields.style.display = subType === 'luckmail' ? '' : 'none';
     elements.editImapFields.style.display = subType === 'imap' ? '' : 'none';
     elements.editCustomTypeBadge.textContent = CUSTOM_SUBTYPE_LABELS[subType] || CUSTOM_SUBTYPE_LABELS.moemail;
 }
@@ -209,7 +214,7 @@ async function loadStats() {
     try {
         const data = await api.get('/email-services/stats');
         elements.outlookCount.textContent = data.outlook_count || 0;
-        elements.customCount.textContent = (data.custom_count || 0) + (data.temp_mail_count || 0) + (data.duck_mail_count || 0) + (data.freemail_count || 0) + (data.imap_mail_count || 0);
+        elements.customCount.textContent = (data.custom_count || 0) + (data.temp_mail_count || 0) + (data.duck_mail_count || 0) + (data.freemail_count || 0) + (data.cloud_mail_count || 0) + (data.luckmail_count || 0) + (data.imap_mail_count || 0);
         elements.tempmailStatus.textContent = data.tempmail_available ? '可用' : '不可用';
         elements.totalEnabled.textContent = data.enabled_count || 0;
     } catch (error) {
@@ -297,6 +302,9 @@ function getCustomServiceTypeBadge(subType) {
     if (subType === 'cloudmail') {
         return '<span class="status-badge" style="background-color:#00bcd4;color:white;">CloudMail</span>';
     }
+    if (subType === 'luckmail') {
+        return '<span class="status-badge" style="background-color:#2e7d32;color:white;">LuckMail</span>';
+    }
     return '<span class="status-badge" style="background-color:#0288d1;color:white;">IMAP</span>';
 }
 
@@ -306,6 +314,12 @@ function getCustomServiceAddress(service) {
         const emailAddr = service.config?.email || '';
         return `${escapeHtml(host)}<div style="color: var(--text-muted); margin-top: 4px;">${escapeHtml(emailAddr)}</div>`;
     }
+    if (service._subType === 'luckmail') {
+        const baseUrl = service.config?.base_url || '-';
+        const projectCode = service.config?.project_code || 'openai';
+        const emailType = service.config?.email_type || 'ms_graph';
+        return `${escapeHtml(baseUrl)}<div style="color: var(--text-muted); margin-top: 4px;">项目：${escapeHtml(projectCode)} | 类型：${escapeHtml(emailType)}</div>`;
+    }
     const baseUrl = service.config?.base_url || '-';
     const domain = service.config?.default_domain || service.config?.domain;
     if (!domain) {
@@ -314,16 +328,17 @@ function getCustomServiceAddress(service) {
     return `${escapeHtml(baseUrl)}<div style="color: var(--text-muted); margin-top: 4px;">默认域名：@${escapeHtml(domain)}</div>`;
 }
 
-// 加载自定义邮箱服务（moe_mail + temp_mail + duck_mail + freemail 合并）
+// 加载自定义邮箱服务（moe_mail + temp_mail + duck_mail + freemail + cloud_mail + luckmail 合并）
 async function loadCustomServices() {
     try {
-        const [r1, r2, r3, r4, r5, r6] = await Promise.all([
+        const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
             api.get('/email-services?service_type=moe_mail'),
             api.get('/email-services?service_type=temp_mail'),
             api.get('/email-services?service_type=duck_mail'),
             api.get('/email-services?service_type=freemail'),
             api.get('/email-services?service_type=imap_mail'),
-            api.get('/email-services?service_type=cloud_mail')
+            api.get('/email-services?service_type=cloud_mail'),
+            api.get('/email-services?service_type=luckmail')
         ]);
         customServices = [
             ...(r1.services || []).map(s => ({ ...s, _subType: 'moemail' })),
@@ -331,7 +346,8 @@ async function loadCustomServices() {
             ...(r3.services || []).map(s => ({ ...s, _subType: 'duckmail' })),
             ...(r4.services || []).map(s => ({ ...s, _subType: 'freemail' })),
             ...(r5.services || []).map(s => ({ ...s, _subType: 'imap' })),
-            ...(r6.services || []).map(s => ({ ...s, _subType: 'cloudmail' }))
+            ...(r6.services || []).map(s => ({ ...s, _subType: 'cloudmail' })),
+            ...(r7.services || []).map(s => ({ ...s, _subType: 'luckmail' }))
         ];
 
         if (customServices.length === 0) {
@@ -495,6 +511,16 @@ async function handleAddCustom(e) {
         if (subdomain && subdomain.trim()) {
             config.subdomain = subdomain.trim();
         }
+    } else if (subType === 'luckmail') {
+        serviceType = 'luckmail';
+        config = {
+            base_url: formData.get('lm_base_url'),
+            api_key: formData.get('lm_api_key'),
+            project_code: formData.get('lm_project_code') || 'openai',
+            email_type: formData.get('lm_email_type') || 'ms_graph',
+            preferred_domain: formData.get('lm_preferred_domain'),
+            poll_interval: parseFloat(formData.get('lm_poll_interval')) || 3
+        };
     } else {
         serviceType = 'imap_mail';
         config = {
@@ -648,6 +674,8 @@ async function editCustomService(id, subType) {
                         ? 'freemail'
                         : service.service_type === 'cloud_mail'
                             ? 'cloudmail'
+                            : service.service_type === 'luckmail'
+                                ? 'luckmail'
                             : service.service_type === 'imap_mail'
                                 ? 'imap'
                                 : 'moemail'
@@ -692,6 +720,14 @@ async function editCustomService(id, subType) {
             document.getElementById('edit-cm-domain').value = domainStr;
             // 设置子域
             document.getElementById('edit-cm-subdomain').value = service.config?.subdomain || '';
+        } else if (resolvedSubType === 'luckmail') {
+            document.getElementById('edit-lm-base-url').value = service.config?.base_url || '';
+            document.getElementById('edit-lm-api-key').value = '';
+            document.getElementById('edit-lm-api-key').placeholder = service.config?.api_key ? '已设置，留空保持不变' : '请输入 API Key';
+            document.getElementById('edit-lm-project-code').value = service.config?.project_code || 'openai';
+            document.getElementById('edit-lm-email-type').value = service.config?.email_type || 'ms_graph';
+            document.getElementById('edit-lm-preferred-domain').value = service.config?.preferred_domain || '';
+            document.getElementById('edit-lm-poll-interval').value = service.config?.poll_interval || 3;
         } else {
             document.getElementById('edit-imap-host').value = service.config?.host || '';
             document.getElementById('edit-imap-port').value = service.config?.port || 993;
@@ -764,6 +800,16 @@ async function handleEditCustom(e) {
         }
         const pwd = formData.get('cm_admin_password');
         if (pwd && pwd.trim()) config.admin_password = pwd.trim();
+    } else if (subType === 'luckmail') {
+        config = {
+            base_url: formData.get('lm_base_url'),
+            project_code: formData.get('lm_project_code') || 'openai',
+            email_type: formData.get('lm_email_type') || 'ms_graph',
+            preferred_domain: formData.get('lm_preferred_domain'),
+            poll_interval: parseFloat(formData.get('lm_poll_interval')) || 3
+        };
+        const apiKey = formData.get('lm_api_key');
+        if (apiKey && apiKey.trim()) config.api_key = apiKey.trim();
     } else {
         config = {
             host: formData.get('imap_host'),

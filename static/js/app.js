@@ -25,7 +25,9 @@ let availableServices = {
     temp_mail: { available: false, services: [] },
     duck_mail: { available: false, services: [] },
     freemail: { available: false, services: [] },
-    cloud_mail: { available: false, services: [] }
+    cloud_mail: { available: false, services: [] },
+    luckmail: { available: false, services: [] },
+    imap_mail: { available: false, services: [] }
 };
 
 // WebSocket 相关变量
@@ -225,7 +227,12 @@ function initEventListeners() {
 async function loadAvailableServices() {
     try {
         const data = await api.get('/registration/available-services');
-        availableServices = data;
+        availableServices = {
+            ...availableServices,
+            ...data,
+            luckmail: data.luckmail || availableServices.luckmail,
+            imap_mail: data.imap_mail || availableServices.imap_mail,
+        };
 
         // 更新邮箱服务选择框
         updateEmailServiceOptions();
@@ -390,6 +397,41 @@ function updateEmailServiceOptions() {
 
         select.appendChild(optgroup);
     }
+
+    // LuckMail
+    if (availableServices.luckmail && availableServices.luckmail.available) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = `🍀 LuckMail (${availableServices.luckmail.count} 个服务)`;
+
+        availableServices.luckmail.services.forEach(service => {
+            const option = document.createElement('option');
+            option.value = `luckmail:${service.id}`;
+            const suffix = service.preferred_domain ? ` (@${service.preferred_domain})` : '';
+            option.textContent = service.name + suffix;
+            option.dataset.type = 'luckmail';
+            option.dataset.serviceId = service.id;
+            optgroup.appendChild(option);
+        });
+
+        select.appendChild(optgroup);
+    }
+
+    // IMAP
+    if (availableServices.imap_mail && availableServices.imap_mail.available) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = `📬 IMAP 邮箱 (${availableServices.imap_mail.count} 个服务)`;
+
+        availableServices.imap_mail.services.forEach(service => {
+            const option = document.createElement('option');
+            option.value = `imap_mail:${service.id}`;
+            option.textContent = service.name + (service.email ? ` (${service.email})` : '');
+            option.dataset.type = 'imap_mail';
+            option.dataset.serviceId = service.id;
+            optgroup.appendChild(option);
+        });
+
+        select.appendChild(optgroup);
+    }
 }
 
 // 处理邮箱服务切换
@@ -444,6 +486,16 @@ function handleServiceChange(e) {
         const service = availableServices.cloud_mail.services.find(s => s.id == id);
         if (service) {
             addLog('info', `[系统] 已选择 CloudMail 服务: ${service.name}`);
+        }
+    } else if (type === 'luckmail') {
+        const service = availableServices.luckmail.services.find(s => s.id == id);
+        if (service) {
+            addLog('info', `[系统] 已选择 LuckMail 服务: ${service.name}`);
+        }
+    } else if (type === 'imap_mail') {
+        const service = availableServices.imap_mail.services.find(s => s.id == id);
+        if (service) {
+            addLog('info', `[系统] 已选择 IMAP 邮箱服务: ${service.name}`);
         }
     }
 }

@@ -36,6 +36,7 @@ class EmailServiceType(str, Enum):
     MOE_MAIL = "moe_mail"
     TEMP_MAIL = "temp_mail"
     DUCK_MAIL = "duck_mail"
+    LUCKMAIL = "luckmail"
     FREEMAIL = "freemail"
     IMAP_MAIL = "imap_mail"
     CLOUD_MAIL = "cloud_mail"
@@ -123,6 +124,16 @@ EMAIL_SERVICE_DEFAULTS = {
         "base_url": "",
         "default_domain": "",
         "password_length": 12,
+        "timeout": 30,
+        "max_retries": 3,
+    },
+    "luckmail": {
+        "base_url": "https://mails.luckyous.com/",
+        "api_key": "",
+        "project_code": "openai",
+        "email_type": "ms_graph",
+        "preferred_domain": "",
+        "poll_interval": 3.0,
         "timeout": 30,
         "max_retries": 3,
     },
