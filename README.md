@@ -51,6 +51,7 @@
 
 - Python 3.10+
 - `uv`（推荐）或 `pip`
+- Git
 
 ## 安装依赖
 
@@ -60,6 +61,15 @@ uv sync
 
 # 或使用 pip
 pip install -r requirements.txt
+```
+
+推荐的首次启动流程:
+
+```bash
+git clone https://github.com/willwang0098/codex-console.git
+cd codex-console
+uv sync
+python webui.py --host 127.0.0.1 --port 8000
 ```
 
 ## 环境变量配置
@@ -118,6 +128,104 @@ codex-console.exe --access-password mypassword
 
 [http://127.0.0.1:8000](http://127.0.0.1:8000)
 
+## 数据目录
+
+运行过程中会自动生成下面这些本地目录，默认都不会提交到 Git:
+
+- `data/`：SQLite 数据库、账号数据、LuckMail 状态缓存
+- `logs/`：运行日志
+- `dist/`：PyInstaller 打包产物
+
+如果你是第一次启动，看不到这些目录是正常的，程序跑起来后会按需创建。
+
+## 邮箱服务说明
+
+当前 Web UI 已支持以下邮箱类型:
+
+- `Tempmail.lol`
+- `Outlook`
+- `MoeMail`
+- `Temp-Mail` 自部署
+- `DuckMail`
+- `Freemail`
+- `CloudMail`
+- `IMAP 邮箱`
+- `LuckMail`
+
+邮箱服务统一在 Web UI 的“邮箱服务”页面里配置。
+
+## LuckMail SDK 安装与放置
+
+LuckMail 不是仓库内默认附带的公开依赖。为了避免把第三方 SDK 或私有代码直接打进仓库，推荐使用下面两种方式之一。
+
+### 方式 1：安装到当前 Python 环境
+
+如果你手里拿到的是一个可安装的 `luckmail` Python 包，直接装到当前环境即可:
+
+```bash
+uv pip install /path/to/luckmail
+```
+
+或者:
+
+```bash
+pip install /path/to/luckmail
+```
+
+### 方式 2：以本地目录方式放入项目
+
+如果你拿到的是源码目录，推荐放在下面任意一个位置:
+
+```text
+codex-console/
+├── luckmail/
+│   ├── __init__.py
+│   └── ...
+```
+
+或:
+
+```text
+codex-console/
+├── tools/
+│   └── luckmail/
+│       ├── __init__.py
+│       └── ...
+```
+
+要求是最终目录中必须存在:
+
+```text
+luckmail/__init__.py
+```
+
+或:
+
+```text
+tools/luckmail/__init__.py
+```
+
+程序启动后，如果 LuckMail 运行时不可导入，注册任务会直接报错并提示你检查 SDK 路径。
+
+### LuckMail 配置项
+
+在“邮箱服务 -> 添加服务”里新增 LuckMail 时，常用字段如下:
+
+| 字段 | 说明 | 常见值 |
+| --- | --- | --- |
+| `base_url` | 平台地址 | `https://mails.luckyous.com/` |
+| `api_key` | 平台 API Key | `ak_xxx` |
+| `project_code` | 项目编码 | `openai` |
+| `email_type` | 邮箱类型 | `ms_graph` |
+| `preferred_domain` | 优先域名 | `outlook.com` |
+| `poll_interval` | 轮询验证码间隔 | `3` |
+
+说明:
+
+- 程序会优先尝试复用 LuckMail 已购邮箱
+- 如果已购库存列表读取失败，当前版本不会盲目继续新购，避免误判库存后又报“余额不足”
+- LuckMail 的注册成功/失败结果会写入本地状态文件，避免重复撞同一个邮箱
+
 ## Docker 部署
 
 ### 使用 docker-compose
@@ -172,6 +280,13 @@ build.bat
 bash build.sh
 ```
 
+如果你要把 LuckMail 一起打进可执行文件，打包前先确认以下两者至少满足一个:
+
+- 当前 Python 环境里已经能 `import luckmail`
+- 项目根目录存在 `luckmail/` 或 `tools/luckmail/`
+
+当前 `codex_register.spec` 已支持在打包时自动收集本地 vendored LuckMail SDK。
+
 Windows 打包完成后，默认会在 `dist/` 目录生成类似下面的文件:
 
 ```text
@@ -184,6 +299,43 @@ dist/codex-console-windows-X64.exe
 - 依赖是否安装完整
 - 杀毒软件是否拦截了 PyInstaller 产物
 - 终端里是否有更具体的报错日志
+
+## 给别人下载使用的推荐发布方式
+
+推荐同时维护两部分:
+
+1. GitHub 仓库
+   放源码、README、更新记录
+2. GitHub Releases
+   放打包后的压缩包或可执行文件
+
+推荐的 Release 附件结构:
+
+```text
+codex-console-macos-arm64.zip
+codex-console-linux-x86_64.tar.gz
+codex-console-windows-x64.zip
+```
+
+如果 Release 不打算内置 LuckMail SDK，建议在 Release 页面写清楚:
+
+- LuckMail 需要用户自行放入 `luckmail/` 或 `tools/luckmail/`
+- 或者使用不依赖 LuckMail 的其他邮箱服务
+
+## Release 打包清单
+
+发布前建议至少确认以下几点:
+
+1. `git status` 干净，没有把 `data/`、`logs/`、数据库文件打进去。
+2. `python webui.py --host 127.0.0.1 --port 8000` 能正常启动。
+3. Web UI 的“邮箱服务”页面里能看到 LuckMail。
+4. Web UI 的“注册设置”页面里能选择 LuckMail。
+5. `bash build.sh` 或 `build.bat` 能生成 `dist/` 产物。
+6. 如果需要 LuckMail，确认产物中已包含本地 SDK，或在说明里明确要求用户自行放置。
+
+更完整的发布步骤见:
+
+- [docs/RELEASE.md](docs/RELEASE.md)
 
 ## 项目定位
 
